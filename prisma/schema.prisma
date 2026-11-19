@@ -1,0 +1,151 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// SQLite storage note: enums and string arrays are stored as strings / JSON strings.
+
+/// Registered users: Students, Alumni mentors, and Admins.
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("STUDENT") // STUDENT | ALUMNI | ADMIN
+  avatar       String?
+  bio          String?
+  company      String?
+  title        String?
+  tags         String   @default("[]") // JSON array of strings
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Mentorship Relations
+  mentorshipSlots      MentorshipSlot[]
+  bookingsAsMentee     Booking[]
+
+  // Messaging Relations
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+
+  // Career & Referral Relations
+  jobPosts             JobPost[]
+  referralApplications ReferralApplication[]
+
+  @@map("users")
+}
+
+/// Available or booked time slots published by Alumni mentors.
+model MentorshipSlot {
+  id        String   @id @default(uuid())
+  mentorId  String
+  mentor    User     @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  startTime DateTime
+  endTime   DateTime
+  status    String   @default("AVAILABLE") // AVAILABLE | BOOKED | CANCELLED
+  topic     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking Booking?
+
+  @@index([mentorId])
+  @@map("mentorship_slots")
+}
+
+/// Mentorship session booked by a student for a specific mentorship slot.
+model Booking {
+  id         String   @id @default(uuid())
+  slotId     String   @unique
+  slot       MentorshipSlot @relation(fields: [slotId], references: [id])
+  menteeId   String
+  mentee     User     @relation(fields: [menteeId], references: [id], onDelete: Cascade)
+  topic      String
+  agendaText String
+  status     String   @default("PENDING") // PENDING | CONFIRMED | COMPLETED | CANCELLED | REJECTED
+  meetingUrl String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  review SessionReview?
+
+  @@index([menteeId])
+  @@index([status])
+  @@map("bookings")
+}
+
+/// Direct messages between users.
+model Message {
+  id         String   @id @default(uuid())
+  senderId   String
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([senderId, receiverId])
+  @@index([receiverId, isRead])
+  @@map("messages")
+}
+
+/// Job openings posted by alumni with referral opportunities.
+model JobPost {
+  id                 String   @id @default(uuid())
+  posterId           String
+  poster             User     @relation(fields: [posterId], references: [id], onDelete: Cascade)
+  title              String
+  company            String
+  location           String?
+  description        String
+  responsibilities   String   @default("[]") // JSON array of strings
+  maxReferrals       Int      @default(5)
+  remainingReferrals Int      @default(5)
+  deadline           DateTime
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  applications ReferralApplication[]
+
+  @@index([posterId])
+  @@index([company])
+  @@map("job_posts")
+}
+
+/// Student applications seeking alumni referral for a specific JobPost.
+model ReferralApplication {
+  id          String   @id @default(uuid())
+  jobId       String
+  job         JobPost  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicantId String
+  applicant   User     @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  coverNote   String
+  resumeUrl   String
+  status      String   @default("PENDING") // PENDING | REVIEWING | ACCEPTED | REJECTED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([jobId, applicantId])
+  @@index([jobId])
+  @@index([applicantId])
+  @@map("referral_applications")
+}
+
+/// Post-mentorship reviews & ratings (1-5 stars).
+model SessionReview {
+  id         String   @id @default(uuid())
+  bookingId  String   @unique
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  rating     Int      // Constrained in application layer: 1..5
+  reviewText String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([bookingId])
+  @@map("session_reviews")
+}
