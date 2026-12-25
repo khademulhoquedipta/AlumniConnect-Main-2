@@ -2,6 +2,8 @@
 
 Full-stack alumni mentorship and career network web app built with React 19, TypeScript, Express, Prisma ORM, and Socket.io.
 
+[![CI](https://github.com/khademulhoquedipta/AlumniConnect-Main-2/actions/workflows/ci.yml/badge.svg)](https://github.com/khademulhoquedipta/AlumniConnect-Main-2/actions/workflows/ci.yml)
+
 ## Features
 
 - **1-on-1 mentorship booking:** Schedule sessions with alumni mentors with agendas and database transactions to prevent double-booking.
